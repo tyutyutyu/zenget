@@ -75,8 +75,11 @@ the publishing step:
 | `zenget_X.Y.Z_windows_amd64.zip` | Windows amd64 |
 
 `checksums.txt` is a single SHA-256 manifest covering exactly those files.
-The archive verifier checks the manifest, executable count, root-level names,
-Unix executable bits, and Linux amd64 `zenget --help`. The verified files are
+Every archive carries the `zenget` executable (`zenget.exe` on Windows),
+`LICENSE` and `THIRD_PARTY_NOTICES` at its root. The archive verifier checks
+the manifest, executable count, root-level names, the presence of exactly one
+of each license file, Unix executable bits, and Linux amd64 `zenget --help`.
+It rejects any other entry except `README.md`. The verified files are
 then checksum-verified and run natively on Linux amd64, macOS arm64, and
 Windows amd64 before attestation. A later job rechecks the checksums after
 artifact transfer and creates or updates a **draft** release. Only that
@@ -85,6 +88,21 @@ publisher job has `contents: write`; the workflow never promotes a release.
 The maintainer reviews the draft asset list, checksums, generated notes, and
 provenance in GitHub, then publishes it manually. A published version is
 immutable: corrections require a new patch version.
+
+## Third-party notices
+
+`THIRD_PARTY_NOTICES` holds the version, SPDX license ID and license text of
+every third-party module compiled into any released binary. The `release-config`
+CI job fails when the file no longer matches `go.mod`/`go.sum`, so a dependency
+update (including a Renovate pull request) needs a regenerated file:
+
+```sh
+scripts/generate-third-party-notices.sh          # rewrite the file
+scripts/generate-third-party-notices.sh --check  # what CI runs
+```
+
+The script stops on a non-permissive or unknown license. Do not release such a
+dependency without an explicit owner decision.
 
 ## Post-publication smoke
 
@@ -99,6 +117,11 @@ help smoke, and exercises Windows amd64 extraction/help. Supplying
 exists, the workflow emits an explicit notice and records that only checksum
 and help smoke ran. Windows in-place self-upgrade remains intentionally
 unsupported.
+
+License files are required from the first release after `v0.0.1`. That release
+was published without them, so running `Public release smoke` for `v0.0.1` with
+the current verifier fails on the missing `LICENSE`; this is expected, and the
+published release stays unchanged.
 
 The same checks are available locally for a downloaded GoReleaser `dist/`:
 
