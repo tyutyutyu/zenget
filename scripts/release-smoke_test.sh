@@ -180,11 +180,13 @@ make_verifier_dist() {
   printf '#!/usr/bin/env bash\nexit 0\n' >"$source/zenget"
   chmod +x "$source/zenget"
   printf 'release fixture\n' >"$source/README.md"
+  printf 'release fixture\n' >"$source/LICENSE"
+  printf 'release fixture\n' >"$source/THIRD_PARTY_NOTICES"
   for platform in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
-    tar -czf "$dist/zenget_1.0.0_${platform}.tar.gz" -C "$source" zenget README.md
+    tar -czf "$dist/zenget_1.0.0_${platform}.tar.gz" -C "$source" zenget README.md LICENSE THIRD_PARTY_NOTICES
   done
   printf 'release fixture\n' >"$source/zenget.exe"
-  (cd "$source" && zip -q "$dist/zenget_1.0.0_windows_amd64.zip" zenget.exe README.md)
+  (cd "$source" && zip -q "$dist/zenget_1.0.0_windows_amd64.zip" zenget.exe README.md LICENSE THIRD_PARTY_NOTICES)
   (cd "$dist" && sha256sum *.tar.gz *.zip >checksums.txt)
 }
 
@@ -221,5 +223,53 @@ printf 'release fixture\n' >"$missing_source/README.md"
 tar -czf "$missing_executable/zenget_1.0.0_linux_amd64.tar.gz" -C "$missing_source" README.md
 write_checksums "$missing_executable"
 assert_fails bash "$repository_root/scripts/verify-release-artifacts.sh" "$missing_executable"
+
+# Replace one archive of a valid dist with the given entries and expect a rejection.
+# Set broken_file and breakage to damage one source file before it is archived.
+assert_entries_rejected() {
+  local archive="$1"
+  local message="$2"
+  shift 2
+  local dist="$work/rejected-dist"
+  local source="$work/rejected-source"
+  local output
+  make_verifier_dist "$dist"
+  rm -rf "$source"
+  cp -R "$work/verifier-source" "$source"
+  printf 'release fixture\n' >"$source/unexpected.txt"
+  case "${breakage:-}" in
+    empty) : >"$source/$broken_file" ;;
+    symlink) ln -sf README.md "$source/$broken_file" ;;
+    dangling-symlink) ln -sf /nonexistent "$source/$broken_file" ;;
+  esac
+  rm "$dist/$archive"
+  case "$archive" in
+    *.zip) (cd "$source" && zip -q -y "$dist/$archive" "$@") ;;
+    *) tar -czf "$dist/$archive" -C "$source" "$@" ;;
+  esac
+  write_checksums "$dist"
+  if output="$(bash "$repository_root/scripts/verify-release-artifacts.sh" "$dist" 2>&1)"; then
+    fail "verifier accepted $archive with entries: $*"
+  fi
+  assert_contains "$message" "$output"
+}
+
+tar_archive=zenget_1.0.0_linux_amd64.tar.gz
+zip_archive=zenget_1.0.0_windows_amd64.zip
+assert_entries_rejected "$tar_archive" "must contain one root-level LICENSE" zenget README.md THIRD_PARTY_NOTICES
+assert_entries_rejected "$tar_archive" "must contain one root-level THIRD_PARTY_NOTICES" zenget README.md LICENSE
+assert_entries_rejected "$tar_archive" "must contain one root-level LICENSE" zenget LICENSE LICENSE THIRD_PARTY_NOTICES
+assert_entries_rejected "$tar_archive" "unexpected archive entry: unexpected.txt" zenget LICENSE THIRD_PARTY_NOTICES unexpected.txt
+assert_entries_rejected "$zip_archive" "must contain one root-level LICENSE" zenget.exe README.md THIRD_PARTY_NOTICES
+assert_entries_rejected "$zip_archive" "must contain one root-level THIRD_PARTY_NOTICES" zenget.exe README.md LICENSE
+assert_entries_rejected "$zip_archive" "unexpected archive entry: unexpected.txt" zenget.exe LICENSE THIRD_PARTY_NOTICES unexpected.txt
+for broken_file in LICENSE THIRD_PARTY_NOTICES; do
+  for breakage in empty symlink dangling-symlink; do
+    message="$broken_file must be a non-empty regular file"
+    assert_entries_rejected "$tar_archive" "$message" zenget README.md LICENSE THIRD_PARTY_NOTICES
+    assert_entries_rejected "$zip_archive" "$message" zenget.exe README.md LICENSE THIRD_PARTY_NOTICES
+  done
+done
+unset broken_file breakage
 
 echo "release smoke scripts passed offline HTTPS, failure, checksum, backend, and archive fixture tests."

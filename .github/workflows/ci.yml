@@ -151,6 +151,9 @@ jobs:
           bash scripts/verify-release-tag_test.sh
           bash scripts/release-smoke_test.sh
 
+      - name: Check third-party notices are current
+        run: scripts/generate-third-party-notices.sh --check
+
       - name: Check GoReleaser configuration
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

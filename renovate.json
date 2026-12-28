@@ -34,6 +34,16 @@
     "groupName": null,
     "vulnerabilityFixStrategy": "lowest"
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep the go-licenses version pinned by the third-party notices generator current.",
+      "managerFilePatterns": ["/^scripts/generate-third-party-notices\\.sh$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\ngo_licenses_version=(?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "Automerge stable root Go module minor and patch updates only after CI passes.",

@@ -88,6 +88,8 @@ for archive in "${archives[@]}"; do
   archive_stem="${archive_stem%.zip}"
   extract_dir="$tmpdir/$archive_stem"
   mkdir -p "$extract_dir"
+  license_count=0
+  notices_count=0
   case "$name" in
     *.tar.gz)
       tar -xzf "$archive" -C "$extract_dir"
@@ -96,6 +98,8 @@ for archive in "${archives[@]}"; do
       for entry in "${entries[@]}"; do
         case "$entry" in
           zenget) executable_count=$((executable_count + 1)) ;;
+          LICENSE) license_count=$((license_count + 1)) ;;
+          THIRD_PARTY_NOTICES) notices_count=$((notices_count + 1)) ;;
           README.md) ;;
           *) echo "$name contains unexpected archive entry: $entry" >&2; exit 1 ;;
         esac
@@ -116,6 +120,8 @@ for archive in "${archives[@]}"; do
       for entry in "${entries[@]}"; do
         case "$entry" in
           zenget.exe) executable_count=$((executable_count + 1)) ;;
+          LICENSE) license_count=$((license_count + 1)) ;;
+          THIRD_PARTY_NOTICES) notices_count=$((notices_count + 1)) ;;
           README.md) ;;
           *) echo "$name contains unexpected archive entry: $entry" >&2; exit 1 ;;
         esac
@@ -130,6 +136,21 @@ for archive in "${archives[@]}"; do
       exit 1
       ;;
   esac
+  if [[ "$license_count" -ne 1 ]]; then
+    echo "$name must contain one root-level LICENSE" >&2
+    exit 1
+  fi
+  if [[ "$notices_count" -ne 1 ]]; then
+    echo "$name must contain one root-level THIRD_PARTY_NOTICES" >&2
+    exit 1
+  fi
+  for license_file in LICENSE THIRD_PARTY_NOTICES; do
+    license_path="$extract_dir/$license_file"
+    if [[ ! -f "$license_path" || -L "$license_path" || ! -s "$license_path" ]]; then
+      echo "$name $license_file must be a non-empty regular file" >&2
+      exit 1
+    fi
+  done
 done
 
 if [[ "$run_help" -eq 1 ]]; then
