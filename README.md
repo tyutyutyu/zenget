@@ -2,6 +2,8 @@
 
 `zenget` installs single-binary GitHub releases into `~/.local/bin` and keeps track of what it installed, so binaries can be upgraded and cleanly removed later.
 
+To report a vulnerability privately, see the [security policy](SECURITY.md).
+
 ## Installation
 
 Requires Go 1.24+.
